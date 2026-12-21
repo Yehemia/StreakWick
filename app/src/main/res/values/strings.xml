@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StreakPulse</string>
+    <string name="home_setup_headline">Siap dibangun</string>
+    <string name="home_setup_body">Pondasi proyek StreakPulse sudah aktif. Layar Beranda, Teman, Riwayat, dan Pengaturan siap ditambahkan.</string>
+</resources>
