@@ -19,4 +19,18 @@
     <string name="notif_session_expired">Sesi TikTok keluar. Ketuk untuk masuk lagi.</string>
     <string name="notif_captcha_required">TikTok minta verifikasi. Ketuk untuk membuka.</string>
     <string name="action_stop_short">Hentikan</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_targets">Teman</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- Badges & semantic health labels (DESIGN.md sections 2.3 & 9) -->
+    <string name="badge_dm">DM</string>
+    <string name="badge_group">Grup</string>
+    <string name="health_ok">Aman</string>
+    <string name="health_warn">Perlu cek</string>
+    <string name="health_bad">Bermasalah</string>
+    <string name="health_disabled">Nonaktif</string>
 </resources>
