@@ -13,7 +13,7 @@ Dokumen ini menjelaskan cara `StreakForegroundService` mengendalikan halaman `ht
 2. **Tidak menyentuh API privat.** Tidak memanggil endpoint internal, tidak membaca/menyusun `X-Bogus`, `msToken`, atau parameter tanda tangan lain. Semua interaksi lewat DOM seperti pengguna.
 3. **Tidak mengakali CAPTCHA.** Jika indikator verifikasi muncul, laporkan `CAPTCHA_DETECTED` dan berhenti. Jangan klik, geser, atau menunggu tantangan selesai sendiri.
 4. **Tidak pernah melaporkan sukses tanpa verifikasi.** Lihat bagian 6.
-5. **Skrip idempoten dan terisolasi.** Bungkus dalam IIFE, tanpa variabel global kecuali satu namespace `window.__streakPulse` untuk status sesi. Setiap injeksi membawa `runToken` unik; callback dengan token kedaluwarsa diabaikan di sisi Kotlin.
+5. **Skrip idempoten dan terisolasi.** Bungkus dalam IIFE, tanpa variabel global kecuali satu namespace `window.__streakWick` untuk status sesi. Setiap injeksi membawa `runToken` unik; callback dengan token kedaluwarsa diabaikan di sisi Kotlin.
 
 ---
 
@@ -51,10 +51,10 @@ val config = JSONObject()
     .put("groupName", target.displayName)
     .put("message", messageText)
     .put("selectors", selectorsJson)     // isi tiktok_selectors.json
-webView.evaluateJavascript("window.__streakPulseRun($config);", null)
+webView.evaluateJavascript("window.__streakWickRun($config);", null)
 ```
 
-`tiktok_automation.js` dimuat sekali setelah `onPageFinished` untuk `/messages` dan mendefinisikan `window.__streakPulseRun`.
+`tiktok_automation.js` dimuat sekali setelah `onPageFinished` untuk `/messages` dan mendefinisikan `window.__streakWickRun`.
 
 ### Kode Error Terstruktur
 
@@ -130,7 +130,7 @@ Selektor kelas bergaya `[class*='...']` rapuh karena TikTok memakai nama kelas h
 
 ```mermaid
 flowchart TD
-    S["__streakPulseRun(config)"] --> G{"Halaman sehat?"}
+    S["__streakWickRun(config)"] --> G{"Halaman sehat?"}
     G -->|"URL /login"| LR["onPageState LOGIN_REQUIRED"]
     G -->|"captcha terdeteksi"| CD["onPageState CAPTCHA_DETECTED"]
     G -->|"OK"| P{"Chat target sudah terbuka?"}

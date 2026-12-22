@@ -1,4 +1,4 @@
-# DESIGN.md: StreakPulse
+# DESIGN.md: StreakWick
 
 Arah visual dan sistem desain untuk UI Jetpack Compose. Dokumen ini adalah sumber kebenaran untuk warna, tipografi, bentuk, gerak, dan isi setiap layar. Baca bersama [PRD.md](PRD.md) bagian 4.
 
@@ -222,7 +222,7 @@ Urutan kirim: (Campuran) (Teman dulu) (Grup dulu)
 - Validasi username: huruf, angka, titik, garis bawah; `@` di depan dibuang otomatis; error "Username hanya boleh huruf, angka, titik, dan garis bawah."
 - Kosong: "Belum ada target. Tambahkan username teman atau nama grup TikTok." + `[ Tambah Target ]`.
 - Impor sukses: snackbar "12 target diimpor, 3 dilewati karena sudah ada."
-- Impor gagal: "File ini bukan cadangan StreakPulse yang valid."
+- Impor gagal: "File ini bukan cadangan StreakWick yang valid."
 
 ### 7.3 Tab Riwayat
 
@@ -291,4 +291,4 @@ Jam ditulis format 24 jam dengan titik (`07.30`). Tanggal: `21 Des`, `Kemarin`, 
 ## 10. Aset yang Belum Diputuskan
 
 - **Ikon aplikasi dan logo:** belum ada. Gunakan placeholder teks `SP` di adaptive icon sampai pemilik produk menentukan.
-- **Nama aplikasi:** "StreakPulse" sementara; semua string nama berasal dari `R.string.app_name` agar mudah diganti.
+- **Nama aplikasi:** **StreakWick** (final); semua string nama tetap berasal dari `R.string.app_name`.

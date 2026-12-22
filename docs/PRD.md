@@ -1,6 +1,6 @@
-# Product Requirements Document (PRD): StreakPulse
+# Product Requirements Document (PRD): StreakWick
 
-- **Nama Produk (Kerja):** StreakPulse *(dapat diganti sebelum rilis publik)*
+- **Nama Produk:** StreakWick
 - **Platform Target:** Android (`minSdk 24` / Android 7.0 ke atas; dioptimalkan utama untuk **Android 13 / API 33**, kompatibel penuh hingga Android 14-16 / `targetSdk 35`)
 - **Tech Stack:** 100% Kotlin Native + Jetpack Compose + Room + Preferences DataStore + Android System `WebView`
 - **Bahasa Antarmuka:** Bahasa Indonesia
@@ -10,7 +10,7 @@
 
 ## 1. Visi & Tujuan Produk
 
-**StreakPulse** adalah aplikasi utilitas Android pribadi yang mengirim pesan langsung (DM) maupun pesan grup TikTok secara otomatis satu kali setiap hari dari akun pengguna sendiri di latar belakang perangkat. Aplikasi memastikan giliran pengiriman pesan harian pengguna selalu tercatat sebelum pukul `23:59` waktu lokal, bahkan ketika layar ponsel terkunci dan aplikasi dalam keadaan tertutup.
+**StreakWick** adalah aplikasi utilitas Android pribadi yang mengirim pesan langsung (DM) maupun pesan grup TikTok secara otomatis satu kali setiap hari dari akun pengguna sendiri di latar belakang perangkat. Aplikasi memastikan giliran pengiriman pesan harian pengguna selalu tercatat sebelum pukul `23:59` waktu lokal, bahkan ketika layar ponsel terkunci dan aplikasi dalam keadaan tertutup.
 
 ### Masalah yang Diselesaikan
 1. Pengguna kehilangan hitungan streak TikTok puluhan hingga ratusan hari hanya karena lupa menekan tombol kirim di hari yang sibuk.
@@ -19,7 +19,7 @@
 ### Konteks Aturan Streak TikTok (Fakta Produk)
 - Siklus harian streak TikTok dihitung berdasarkan **hari kalender zona waktu lokal perangkat** (batas akhir pukul `23:59:59` waktu lokal).
 - Streak TikTok bersifat **dua arah (*two-way*)**: agar streak tetap menyala, pengguna **dan** teman lawan bicara masing-masing wajib mengirim minimal satu pesan di hari kalender yang sama.
-- StreakPulse menjamin **giliran pengiriman dari sisi pengguna** tidak pernah terlewat. Aplikasi tidak mengklaim dapat mempertahankan streak seorang diri apabila lawan bicara tidak membalas di hari tersebut.
+- StreakWick menjamin **giliran pengiriman dari sisi pengguna** tidak pernah terlewat. Aplikasi tidak mengklaim dapat mempertahankan streak seorang diri apabila lawan bicara tidak membalas di hari tersebut.
 
 ---
 

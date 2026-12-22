@@ -1,6 +1,6 @@
 # AGENTS.md: Panduan untuk AI Coding Agent
 
-Proyek: **StreakPulse**, aplikasi Android Kotlin Native yang mengirim pesan streak TikTok harian dari akun pengguna sendiri lewat off-screen `WebView`. Semua data lokal, tanpa server.
+Proyek: **StreakWick**, aplikasi Android Kotlin Native yang mengirim pesan streak TikTok harian dari akun pengguna sendiri lewat off-screen `WebView`. Semua data lokal, tanpa server.
 
 ## Urutan Baca Wajib
 
@@ -14,7 +14,7 @@ Jika dokumen bertentangan: PRD menang untuk perilaku produk, TDD untuk teknis, D
 ## Aturan Keras
 
 - **Stack terkunci:** Kotlin 2.x, Jetpack Compose, Room, Preferences DataStore, WorkManager (fallback saja), Android `WebView`. Tidak menambah Flutter, React Native, Hilt, RxJava, Retrofit, atau library analitik/crash reporting pihak ketiga tanpa persetujuan pengguna.
-- **Package:** `id.streakpulse.app`. `minSdk 24`, `targetSdk 35`, `compileSdk 35`.
+- **Package:** `id.streakwick.app`. `minSdk 24`, `targetSdk 35`, `compileSdk 35`.
 - **Tanpa jaringan selain** `tiktok.com` (WebView) dan, di Tahap 2, `api.github.com` untuk cek pembaruan.
 - **Dilarang:** menyimpan/membaca password, mengirim cookie ke mana pun, reverse engineering API privat TikTok, mengotomasi CAPTCHA.
 - **Jangan** memanggil `startForegroundService()` dari `BootReceiver` atau dari alarm non-exact. Lihat TDD 3.1 dan 3.2.

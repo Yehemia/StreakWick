@@ -1,7 +1,7 @@
-# Technical Design Document (TDD): StreakPulse
+# Technical Design Document (TDD): StreakWick
 
 - **Platform & Bahasa:** Android Native, **100% Kotlin (`2.0+`)**
-- **UI Toolkit:** **Jetpack Compose** (pondasi layout & aksesibilitas Compose Material 3 dengan sistem token kustom `StreakPulseTheme` sesuai `DESIGN.md`)
+- **UI Toolkit:** **Jetpack Compose** (pondasi layout & aksesibilitas Compose Material 3 dengan sistem token kustom `StreakWickTheme` sesuai `DESIGN.md`)
 - **Konfigurasi SDK:** `minSdk = 24` (Android 7.0), `compileSdk = 35`, `targetSdk = 35` (target uji perangkat utama: **Android 13 / API 33**, kompatibel penuh dengan batasan FGS Android 14-16)
 - **Toolchain Build:** OpenJDK 21, Android Gradle Plugin (AGP 8.7+), Gradle Kotlin DSL (`build.gradle.kts`), R8 aktif untuk `release`
 
@@ -9,7 +9,7 @@
 
 ## 1. Tinjauan Arsitektur Sistem
 
-StreakPulse berjalan **100% lokal di perangkat** tanpa komponen backend. Aplikasi memisahkan secara tegas antara **Lapisan UI (Compose + ViewModel)**, **Lapisan Data Lokal (Room + Preferences DataStore)**, **Lapisan Penjadwal (`AlarmScheduler` + `WorkManager` Fallback)**, dan **Mesin Otomasi Latar (`StreakForegroundService` + Off-Screen `WebView`)**.
+StreakWick berjalan **100% lokal di perangkat** tanpa komponen backend. Aplikasi memisahkan secara tegas antara **Lapisan UI (Compose + ViewModel)**, **Lapisan Data Lokal (Room + Preferences DataStore)**, **Lapisan Penjadwal (`AlarmScheduler` + `WorkManager` Fallback)**, dan **Mesin Otomasi Latar (`StreakForegroundService` + Off-Screen `WebView`)**.
 
 ```mermaid
 flowchart TD
@@ -42,7 +42,7 @@ flowchart TD
 
 ### Keputusan Teknis Kunci
 1. **Tanpa Framework Cross-Platform:** Memakai Kotlin Native menjaga ukuran APK rilis di kisaran **5 sampai 8 MB** dan menekan pemakaian RAM `StreakForegroundService` sehingga jauh lebih aman dari *Low Memory Killer* Android saat layar mati.
-2. **Dependency Injection Ringan (`AppContainer`):** Menggunakan kontainer singleton berbasis `Application` (`StreakPulseApp.container`) dibandingkan kode refleksi berat. Pendekatan ini memudahkan `BroadcastReceiver` dan `Service` mengakses repository secara instan pada *cold start* di bawah batas waktu ANR Android.
+2. **Dependency Injection Ringan (`AppContainer`):** Menggunakan kontainer singleton berbasis `Application` (`StreakWickApp.container`) dibandingkan kode refleksi berat. Pendekatan ini memudahkan `BroadcastReceiver` dan `Service` mengakses repository secara instan pada *cold start* di bawah batas waktu ANR Android.
 3. **Pemisahan Room vs DataStore:**
    - **Preferences DataStore** menyimpan seluruh state skalar dan jadwal menggunakan tipe eksplisit (`longPreferencesKey`, `intPreferencesKey`, `booleanPreferencesKey`) untuk mengeliminasi bug `ClassCastException` yang sering terjadi pada `SharedPreferences`.
    - **Room SQLite** menyimpan entitas berelasi (daftar teman/grup, *pool* variasi pesan, dan histori log eksekusi per kontak).
@@ -60,13 +60,13 @@ app/src/main/
 │   │   └── tiktok_automation.js       # Mesin injeksi DOM, scroll, Draft.js paste, & verifikasi
 │   └── seed/
 │       └── default_messages_id.json   # 50 variasi pesan singkat bawaan Bahasa Indonesia
-└── java/id/streakpulse/app/
-    ├── StreakPulseApp.kt              # Application class & AppContainer initialization
+└── java/id/streakwick/app/
+    ├── StreakWickApp.kt              # Application class & AppContainer initialization
     ├── di/
     │   └── AppContainer.kt
     ├── data/
     │   ├── db/
-    │   │   ├── StreakPulseDatabase.kt
+    │   │   ├── StreakWickDatabase.kt
     │   │   ├── dao/
     │   │   │   ├── TargetDao.kt
     │   │   │   ├── MessageTemplateDao.kt
@@ -108,7 +108,7 @@ app/src/main/
         │   ├── ColorTokens.kt
         │   ├── Typography.kt
         │   ├── TactileModifiers.kt    # Modifier custom Tactile Neumorphism hemat GPU
-        │   └── StreakPulseTheme.kt
+        │   └── StreakWickTheme.kt
         └── screens/
             ├── home/                  # Tab 1: Beranda
             ├── targets/               # Tab 2: Teman & Grup
@@ -225,7 +225,7 @@ sequenceDiagram
 
 ## 4. Skema Penyimpanan Lokal
 
-### 4.1 Tabel Room (`StreakPulseDatabase`, Version = 1)
+### 4.1 Tabel Room (`StreakWickDatabase`, Version = 1)
 
 #### Tabel `targets` (`TargetEntity`)
 | Kolom | Tipe Kotlin / SQLite | Keterangan |
@@ -288,7 +288,7 @@ sequenceDiagram
 
 *Kebijakan Retensi:* setiap kali menyimpan `RunLogEntity` baru, jalankan query pembersihan otomatis untuk menghapus `run_logs` yang berusia lebih dari **60 hari** atau melebihi **200 entri terbaru**.
 
-### 4.2 Kunci Preferences DataStore (`streak_pulse_prefs.preferences_pb`)
+### 4.2 Kunci Preferences DataStore (`streak_wick_prefs.preferences_pb`)
 
 Seluruh angka waktu wajib bertipe **`Long`**:
 - `is_schedule_active: Boolean` (default `false`)
@@ -316,7 +316,7 @@ Seluruh angka waktu wajib bertipe **`Long`**:
 {
   "schema_version": 1,
   "exported_at_iso": "2026-12-21T17:00:00+07:00",
-  "app_id": "id.streakpulse.app",
+  "app_id": "id.streakwick.app",
   "targets": [
     {
       "type": "DM",
@@ -395,10 +395,10 @@ Seluruh angka waktu wajib bertipe **`Long`**:
    ```
    Memastikan alarm `setAlarmClock()` tetap membangunkan `StreakForegroundService` saat layar terkunci dalam kondisi *deep idle*.
 2. **Uji Pemulihan Reboot:**
-   Me-restart perangkat fisik dan memastikan `adb shell dumpsys alarm` tetap mencatat `PendingIntent` milik `id.streakpulse.app`.
+   Me-restart perangkat fisik dan memastikan `adb shell dumpsys alarm` tetap mencatat `PendingIntent` milik `id.streakwick.app`.
 3. **Uji Mode Pesawat (*Offline Retry*):**
    Menyalakan Mode Pesawat sebelum jadwal tiba, memverifikasi log `OFFLINE` tercatat dalam < 3 detik tanpa membuat `WebView`, dan memastikan alarm +1 jam terdaftar.
 
 ### 6.3 Catatan Distribusi GitHub Releases & Kebijakan Verifikasi Android (Indonesia)
 - Build rilis ditandatangani dengan *release keystore* V2 + V3 Signature Scheme yang konsisten agar pengguna dapat menginstal pembaruan APK di atas versi lama tanpa kehilangan sesi login TikTok.
-- Mengingat kebijakan **Android Developer Verification** yang berlaku di Indonesia sejak September 2026 (dan meluas global pada 2027) untuk perangkat Android bersertifikasi, pendaftaran nama paket `id.streakpulse.app` pada akun gratis **Limited Distribution** (mendukung distribusi APK pribadi/komunitas kecil hingga 50 perangkat terotorisasi tanpa dokumen badan usaha) disarankan apabila APK ingin dibagikan ke perangkat teman di luar ponsel pengembang sendiri.
+- Mengingat kebijakan **Android Developer Verification** yang berlaku di Indonesia sejak September 2026 (dan meluas global pada 2027) untuk perangkat Android bersertifikasi, pendaftaran nama paket `id.streakwick.app` pada akun gratis **Limited Distribution** (mendukung distribusi APK pribadi/komunitas kecil hingga 50 perangkat terotorisasi tanpa dokumen badan usaha) disarankan apabila APK ingin dibagikan ke perangkat teman di luar ponsel pengembang sendiri.
