@@ -267,7 +267,7 @@ Urutan kelompok:
 | `hasil_pengiriman` | Default | "Selesai: 7 dari 8 terkirim. Gagal: @andi" / "Semua 8 target terkirim" |
 | `perlu_tindakan` | Tinggi | "Sesi TikTok keluar. Ketuk untuk masuk lagi." / "TikTok minta verifikasi. Ketuk untuk membuka." / "Tidak ada internet. Dicoba lagi pukul 09.30 (1 dari 3)." |
 
-Ikon notifikasi: siluet satu warna, `[LOGO]` placeholder sampai ikon aplikasi diputuskan pemilik produk.
+Ikon notifikasi: siluet api satu warna `R.drawable.ic_notification_streakwick` (24dp).
 
 ---
 
@@ -288,7 +288,7 @@ Jam ditulis format 24 jam dengan titik (`07.30`). Tanggal: `21 Des`, `Kemarin`, 
 
 ---
 
-## 10. Aset yang Belum Diputuskan
+## 10. Aset Merek
 
-- **Ikon aplikasi dan logo:** belum ada. Gunakan placeholder teks `SP` di adaptive icon sampai pemilik produk menentukan.
+- **Ikon aplikasi dan logo:** sudah terpasang dari `branding/` ke `res/drawable/` (`ic_launcher_background`, `ic_launcher_foreground`, `ic_launcher_monochrome`, `ic_notification_streakwick`, `logo_streakwick`).
 - **Nama aplikasi:** **StreakWick** (final); semua string nama tetap berasal dari `R.string.app_name`.
