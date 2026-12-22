@@ -22,7 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -661,7 +661,7 @@ private fun TargetEditorSheetContent(
         if (existing != null) {
             StreakSecondaryButton(
                 label = stringResource(R.string.targets_send_now_single),
-                icon = Icons.Rounded.Send,
+                icon = Icons.AutoMirrored.Rounded.Send,
                 onClick = { onForceSend(existing) },
                 modifier = Modifier.fillMaxWidth(),
             )

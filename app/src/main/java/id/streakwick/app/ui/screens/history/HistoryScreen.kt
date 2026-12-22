@@ -19,7 +19,7 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WifiOff
@@ -231,7 +231,7 @@ internal fun runStatusVisual(status: RunStatus) = StreakTheme.colors.let { color
         RunStatus.CAPTCHA_DETECTED -> Triple(Icons.Rounded.Warning, colors.statusBad, stringResource(R.string.run_status_captcha))
         RunStatus.CANCELLED -> Triple(Icons.Rounded.StopCircle, colors.statusWarn, stringResource(R.string.run_status_cancelled))
         RunStatus.TIMEOUT -> Triple(Icons.Rounded.Warning, colors.statusBad, stringResource(R.string.run_status_timeout))
-        RunStatus.RUNNING -> Triple(Icons.Rounded.Send, colors.rose300, stringResource(R.string.run_status_running))
+        RunStatus.RUNNING -> Triple(Icons.AutoMirrored.Rounded.Send, colors.rose300, stringResource(R.string.run_status_running))
         RunStatus.FAILED -> Triple(Icons.Rounded.Cancel, colors.statusBad, stringResource(R.string.run_status_failed))
     }
 }
