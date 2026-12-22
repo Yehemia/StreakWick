@@ -3,4 +3,13 @@
     <string name="app_name">StreakWick</string>
     <string name="home_setup_headline">Siap dibangun</string>
     <string name="home_setup_body">Pondasi proyek StreakWick sudah aktif. Layar Beranda, Teman, Riwayat, dan Pengaturan siap ditambahkan.</string>
+
+    <!-- Notification channels (DESIGN.md section 8) -->
+    <string name="notif_channel_running_name">Pengiriman berjalan</string>
+    <string name="notif_channel_running_desc">Menampilkan progres pengiriman streak harian yang sedang berjalan.</string>
+    <string name="notif_channel_result_name">Hasil pengiriman</string>
+    <string name="notif_channel_result_desc">Ringkasan jumlah target yang terkirim dan gagal setelah pengiriman selesai.</string>
+    <string name="notif_channel_action_name">Perlu tindakan</string>
+    <string name="notif_channel_action_desc">Peringatan saat sesi TikTok keluar, verifikasi diperlukan, atau tidak ada internet.</string>
+    <string name="notif_fallback_run_prompt">Waktunya kirim streak. Ketuk untuk mengirim sekarang.</string>
 </resources>

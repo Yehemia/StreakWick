@@ -7,6 +7,9 @@ import id.streakwick.app.data.repository.MessagePoolRepository
 import id.streakwick.app.data.repository.RunLogRepository
 import id.streakwick.app.data.repository.SessionRepository
 import id.streakwick.app.data.repository.TargetRepository
+import id.streakwick.app.engine.NotificationChannels
+import id.streakwick.app.scheduler.AlarmScheduler
+import id.streakwick.app.scheduler.ScheduledRunLauncher
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -39,5 +42,19 @@ class AppContainer(context: Context) {
 
     val sessionRepository: SessionRepository by lazy {
         SessionRepository(preferencesDataSource)
+    }
+
+    val alarmScheduler: AlarmScheduler by lazy {
+        AlarmScheduler(
+            context = appContext,
+            preferencesDataSource = preferencesDataSource,
+        )
+    }
+
+    // M3 replaces this default launcher with StreakForegroundService startup.
+    val scheduledRunLauncher: ScheduledRunLauncher by lazy {
+        ScheduledRunLauncher { context, _ ->
+            NotificationChannels.postFallbackRunPrompt(context)
+        }
     }
 }
