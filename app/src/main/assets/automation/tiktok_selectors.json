@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "chatItems": [
+    "[data-e2e*='dm-new-conversation-item']",
+    "[data-e2e*='conversation-item']",
+    "[data-e2e*='chat-list-item']",
+    "a[href*='/messages/']",
+    "[class*='ConversationItem']"
+  ],
+  "chatHeader": [
+    "[data-e2e='chat-header']",
+    "[class*='DivChatHeader']",
+    "[class*='ChatHeader']"
+  ],
+  "messageInput": [
+    "[class*='DraftEditor-editorContainer'] [contenteditable='true']",
+    "[class*='DraftEditor-root'] [contenteditable='true']",
+    "div[contenteditable='true'][role='textbox']",
+    "div[contenteditable='true']"
+  ],
+  "sendButton": [
+    "[data-e2e*='send']",
+    "button[type='submit']"
+  ],
+  "messageBubbles": [
+    "[data-e2e*='chat-item']",
+    "[class*='DivChatItemWrapper']",
+    "[class*='MessageItem']"
+  ],
+  "sendFailedIndicator": [
+    "[data-e2e*='fail']",
+    "[class*='Fail']",
+    "[class*='Resend']"
+  ],
+  "captchaIndicators": [
+    "#captcha_container",
+    "[id*='captcha']",
+    "[class*='captcha']",
+    "[class*='Captcha']",
+    "iframe[src*='captcha']",
+    "[class*='secsdk-captcha']"
+  ]
+}
