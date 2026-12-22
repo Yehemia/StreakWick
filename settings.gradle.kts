@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "StreakPulse"
+rootProject.name = "StreakWick"
 include(":app")

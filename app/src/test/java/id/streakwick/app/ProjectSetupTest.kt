@@ -1,4 +1,4 @@
-package id.streakpulse.app
+package id.streakwick.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

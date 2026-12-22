@@ -1,10 +1,10 @@
-package id.streakpulse.app.ui.theme
+package id.streakwick.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-private val StreakPulseDarkColors = darkColorScheme(
+private val StreakWickDarkColors = darkColorScheme(
     primary = Wine600,
     onPrimary = Blush100,
     primaryContainer = Wine800,
@@ -26,9 +26,9 @@ private val StreakPulseDarkColors = darkColorScheme(
 )
 
 @Composable
-fun StreakPulseTheme(content: @Composable () -> Unit) {
+fun StreakWickTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = StreakPulseDarkColors,
+        colorScheme = StreakWickDarkColors,
         content = content,
     )
 }

@@ -18,7 +18,7 @@ signing.properties
 # Data pribadi
 *backup*.json
 friends*.json
-streakpulse-export*.json
+streakwick-export*.json
 debug-logs/
 *.log
 

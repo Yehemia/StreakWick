@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "id.streakpulse.app"
+    namespace = "id.streakwick.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.streakpulse.app"
+        applicationId = "id.streakwick.app"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

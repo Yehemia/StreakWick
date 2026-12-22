@@ -1,4 +1,4 @@
-package id.streakpulse.app.ui
+package id.streakwick.app.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,15 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.streakpulse.app.R
-import id.streakpulse.app.ui.theme.StreakPulseTheme
+import id.streakwick.app.R
+import id.streakwick.app.ui.theme.StreakWickTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            StreakPulseTheme {
+            StreakWickTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
