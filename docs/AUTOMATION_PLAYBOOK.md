@@ -1,6 +1,6 @@
 # Automation Playbook: Injeksi JavaScript TikTok Web
 
-Dokumen ini menjelaskan cara `StreakForegroundService` mengendalikan halaman `https://www.tiktok.com/messages` di dalam off-screen `WebView`. Baca bersama [TDD.md](../TDD.md) bagian 3.3.
+Dokumen ini menjelaskan cara `StreakForegroundService` mengendalikan halaman `https://www.tiktok.com/messages` di dalam off-screen `WebView`. Baca bersama [TDD.md](TDD.md) bagian 3.3.
 
 > [!IMPORTANT]
 > Selektor DOM TikTok Web **berubah tanpa pemberitahuan**. Semua selektor di dokumen ini adalah titik awal yang diamati dari implementasi referensi dan **wajib diverifikasi ulang** di perangkat nyata sebelum milestone otomasi dinyatakan selesai. Jangan pernah menganggap selektor benar tanpa log bukti.

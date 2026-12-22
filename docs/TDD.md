@@ -183,7 +183,7 @@ sequenceDiagram
             FGS->>FGS: Tunggu jeda acak (4..9 detik)
         end
         FGS->>DB: Finalisasi RunLog
-        FGS->>AS: Semua sukses -> jadwal normal; Ada gagal -> retry +1 jam (maks 3x)
+        FGS->>AS: Jadwalkan slot reguler berikutnya (retry +1 jam hanya untuk OFFLINE)
         FGS->>WV: stopLoading(), loadUrl("about:blank"), destroy()
         FGS->>WL: release()
         FGS->>FGS: Release mutex, kirim notif ringkasan, stopForeground, stopSelf()

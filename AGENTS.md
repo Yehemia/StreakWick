@@ -4,8 +4,8 @@ Proyek: **StreakWick**, aplikasi Android Kotlin Native yang mengirim pesan strea
 
 ## Urutan Baca Wajib
 
-1. [PRD.md](PRD.md): apa yang dibangun dan batas kerasnya.
-2. [TDD.md](TDD.md): arsitektur, skema data, siklus hidup servis, izin.
+1. [PRD.md](docs/PRD.md): apa yang dibangun dan batas kerasnya.
+2. [TDD.md](docs/TDD.md): arsitektur, skema data, siklus hidup servis, izin.
 3. [DESIGN.md](DESIGN.md): warna, tipografi, komponen, isi tiap layar.
 4. [docs/AUTOMATION_PLAYBOOK.md](docs/AUTOMATION_PLAYBOOK.md): kontrak JS, selektor, verifikasi kirim.
 

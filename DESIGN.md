@@ -1,6 +1,6 @@
 # DESIGN.md: StreakWick
 
-Arah visual dan sistem desain untuk UI Jetpack Compose. Dokumen ini adalah sumber kebenaran untuk warna, tipografi, bentuk, gerak, dan isi setiap layar. Baca bersama [PRD.md](PRD.md) bagian 4.
+Arah visual dan sistem desain untuk UI Jetpack Compose. Dokumen ini adalah sumber kebenaran untuk warna, tipografi, bentuk, gerak, dan isi setiap layar. Baca bersama [PRD.md](docs/PRD.md) bagian 4.
 
 ---
 
