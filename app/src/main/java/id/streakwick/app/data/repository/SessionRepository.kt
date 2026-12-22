@@ -20,8 +20,19 @@ class SessionRepository(
     suspend fun markSessionValid(
         userAgent: String,
         loginEpochMs: Long = System.currentTimeMillis(),
+        username: String? = null,
+        displayName: String? = null,
     ) {
-        preferencesDataSource.markSessionValid(userAgent, loginEpochMs)
+        preferencesDataSource.markSessionValid(
+            userAgent = userAgent,
+            loginEpochMs = loginEpochMs,
+            username = username,
+            displayName = displayName,
+        )
+    }
+
+    suspend fun updateLoggedInAccount(username: String, displayName: String) {
+        preferencesDataSource.updateLoggedInAccount(username = username, displayName = displayName)
     }
 
     suspend fun markSessionIssue(issueState: SessionIssueState) {

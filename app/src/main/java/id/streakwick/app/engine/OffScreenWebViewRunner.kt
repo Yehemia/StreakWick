@@ -12,6 +12,8 @@ import android.webkit.WebViewClient
 import id.streakwick.app.BuildConfig
 import id.streakwick.app.data.backup.SimpleJson
 import id.streakwick.app.data.db.entity.TargetEntity
+import id.streakwick.app.data.domain.AccountIdentity
+import id.streakwick.app.data.domain.AccountIdentityParser
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -96,6 +98,19 @@ class OffScreenWebViewRunner(
         withTimeoutOrNull(5_000L) { injected.await() }
         logBuffer.append("INFO", "Skrip otomasi berhasil dimuat ke halaman /messages")
         return PagePrepareResult.Ready
+    }
+
+    suspend fun detectLoggedInAccount(): AccountIdentity? {
+        val wv = webView ?: return null
+        val rawDeferred = withContext(Dispatchers.Main.immediate) {
+            val done = CompletableDeferred<String?>()
+            wv.evaluateJavascript(AccountIdentityParser.EXTRACT_IDENTITY_JS) { value ->
+                done.complete(value)
+            }
+            done
+        }
+        val raw = withTimeoutOrNull(3_000L) { rawDeferred.await() }
+        return AccountIdentityParser.parseFromEvaluateResult(raw)
     }
 
     suspend fun sendToTarget(

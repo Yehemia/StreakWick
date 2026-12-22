@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import id.streakwick.app.BuildConfig
 import id.streakwick.app.R
+import id.streakwick.app.data.domain.AccountIdentity
 import id.streakwick.app.data.domain.ScheduleMode
 import id.streakwick.app.data.domain.SessionIssueState
 import id.streakwick.app.data.preferences.AppPreferences
@@ -159,6 +160,18 @@ fun SettingsScreen(
                                 color = colors.statusWarn,
                             )
                         }
+                    }
+
+                    if (prefs.sessionValid && prefs.loggedInUsername.isNotBlank()) {
+                        val accountLabel = AccountIdentity(
+                            username = prefs.loggedInUsername,
+                            displayName = prefs.loggedInDisplayName,
+                        ).formatLabel()
+                        Text(
+                            text = stringResource(R.string.settings_session_logged_in_as, accountLabel),
+                            style = StreakTheme.text.body,
+                            color = colors.blush100,
+                        )
                     }
 
                     StreakPrimaryButton(

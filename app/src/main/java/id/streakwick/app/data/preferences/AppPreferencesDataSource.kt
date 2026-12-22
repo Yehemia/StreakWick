@@ -42,6 +42,8 @@ data class AppPreferences(
     val sessionIssueState: SessionIssueState = SessionIssueState.NONE,
     val lockedUserAgent: String = DEFAULT_DESKTOP_USER_AGENT,
     val lastLoginEpochMs: Long = 0L,
+    val loggedInUsername: String = "",
+    val loggedInDisplayName: String = "",
 ) {
     companion object {
         const val DEFAULT_INTERVAL_HOURS = 23
@@ -127,12 +129,29 @@ class AppPreferencesDataSource(context: Context) {
         }
     }
 
-    suspend fun markSessionValid(userAgent: String, loginEpochMs: Long) {
+    suspend fun markSessionValid(
+        userAgent: String,
+        loginEpochMs: Long,
+        username: String? = null,
+        displayName: String? = null,
+    ) {
         dataStore.edit { prefs ->
             prefs[Keys.SESSION_VALID] = true
             prefs[Keys.SESSION_ISSUE_STATE] = SessionIssueState.NONE.name
             prefs[Keys.LOCKED_USER_AGENT] = userAgent.ifBlank { AppPreferences.DEFAULT_DESKTOP_USER_AGENT }
             prefs[Keys.LAST_LOGIN_EPOCH_MS] = loginEpochMs
+            if (!username.isNullOrBlank()) {
+                prefs[Keys.LOGGED_IN_USERNAME] = username
+                prefs[Keys.LOGGED_IN_DISPLAY_NAME] = displayName.orEmpty()
+            }
+        }
+    }
+
+    suspend fun updateLoggedInAccount(username: String, displayName: String) {
+        if (username.isBlank()) return
+        dataStore.edit { prefs ->
+            prefs[Keys.LOGGED_IN_USERNAME] = username
+            prefs[Keys.LOGGED_IN_DISPLAY_NAME] = displayName
         }
     }
 
@@ -150,6 +169,8 @@ class AppPreferencesDataSource(context: Context) {
             prefs[Keys.SESSION_VALID] = false
             prefs[Keys.SESSION_ISSUE_STATE] = SessionIssueState.NONE.name
             prefs[Keys.LAST_LOGIN_EPOCH_MS] = 0L
+            prefs[Keys.LOGGED_IN_USERNAME] = ""
+            prefs[Keys.LOGGED_IN_DISPLAY_NAME] = ""
             prefs[Keys.IS_SCHEDULE_ACTIVE] = false
             prefs[Keys.NEXT_SCHEDULED_EPOCH_MS] = 0L
         }
@@ -185,6 +206,8 @@ class AppPreferencesDataSource(context: Context) {
                 ?.takeIf { it.isNotBlank() }
                 ?: AppPreferences.DEFAULT_DESKTOP_USER_AGENT,
             lastLoginEpochMs = this[Keys.LAST_LOGIN_EPOCH_MS] ?: 0L,
+            loggedInUsername = this[Keys.LOGGED_IN_USERNAME].orEmpty(),
+            loggedInDisplayName = this[Keys.LOGGED_IN_DISPLAY_NAME].orEmpty(),
         )
     }
 
@@ -207,5 +230,7 @@ class AppPreferencesDataSource(context: Context) {
         val SESSION_ISSUE_STATE = stringPreferencesKey("session_issue_state")
         val LOCKED_USER_AGENT = stringPreferencesKey("locked_user_agent")
         val LAST_LOGIN_EPOCH_MS = longPreferencesKey("last_login_epoch_ms")
+        val LOGGED_IN_USERNAME = stringPreferencesKey("logged_in_username")
+        val LOGGED_IN_DISPLAY_NAME = stringPreferencesKey("logged_in_display_name")
     }
 }

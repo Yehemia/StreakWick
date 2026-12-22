@@ -285,7 +285,16 @@ class StreakForegroundService : Service() {
                 return
             }
 
-            PagePrepareResult.Ready -> Unit
+            PagePrepareResult.Ready -> {
+                val identity = runner.detectLoggedInAccount()
+                if (identity != null) {
+                    container.sessionRepository.updateLoggedInAccount(
+                        username = identity.username,
+                        displayName = identity.displayName,
+                    )
+                    logBuffer.append("INFO", "Akun aktif: @${identity.username}")
+                }
+            }
         }
 
         var sentCount = 0

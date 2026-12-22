@@ -3,6 +3,7 @@ package id.streakwick.app.ui.screens.login
 import android.webkit.CookieManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import id.streakwick.app.data.domain.AccountIdentity
 import id.streakwick.app.data.domain.SessionIssueState
 import id.streakwick.app.data.preferences.AppPreferences
 import id.streakwick.app.data.repository.SessionRepository
@@ -36,7 +37,10 @@ class LoginViewModel(
         }
     }
 
-    fun onPageFinishedCheckSession(verificationMode: Boolean) {
+    fun onPageFinishedCheckSession(
+        verificationMode: Boolean,
+        identity: AccountIdentity? = null,
+    ) {
         if (verificationMode || _uiState.value.sessionSaved) return
         val cookieHeader = try {
             CookieManager.getInstance().getCookie(TIKTOK_ROOT_URL)
@@ -51,13 +55,17 @@ class LoginViewModel(
             }
             val ua = _uiState.value.lockedUserAgent
             viewModelScope.launch {
-                sessionRepository.markSessionValid(userAgent = ua)
+                sessionRepository.markSessionValid(
+                    userAgent = ua,
+                    username = identity?.username,
+                    displayName = identity?.displayName,
+                )
                 _uiState.value = _uiState.value.copy(sessionSaved = true)
             }
         }
     }
 
-    fun confirmVerificationDone() {
+    fun confirmVerificationDone(identity: AccountIdentity? = null) {
         val cookieHeader = try {
             CookieManager.getInstance().getCookie(TIKTOK_ROOT_URL)
         } catch (_: Exception) {
@@ -76,7 +84,11 @@ class LoginViewModel(
         }
         val ua = _uiState.value.lockedUserAgent
         viewModelScope.launch {
-            sessionRepository.markSessionValid(userAgent = ua)
+            sessionRepository.markSessionValid(
+                userAgent = ua,
+                username = identity?.username,
+                displayName = identity?.displayName,
+            )
             sessionRepository.markSessionIssue(SessionIssueState.NONE)
             _uiState.value = _uiState.value.copy(
                 verificationCleared = true,

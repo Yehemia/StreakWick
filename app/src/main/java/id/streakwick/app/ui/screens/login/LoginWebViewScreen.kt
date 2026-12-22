@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import id.streakwick.app.BuildConfig
 import id.streakwick.app.R
+import id.streakwick.app.data.domain.AccountIdentityParser
+import id.streakwick.app.data.repository.SessionRepository
 import id.streakwick.app.ui.components.StreakPrimaryButton
 import id.streakwick.app.ui.components.StreakSecondaryButton
 import id.streakwick.app.ui.components.StreakTextButton
@@ -276,6 +278,23 @@ fun LoginWebViewScreen(
                                         Log.d("StreakWickLogin", "onPageFinished: ${url?.substringBefore('?')}")
                                     }
                                     isLoading = false
+                                    if (!verificationMode && view != null) {
+                                        val cookie = try {
+                                            CookieManager.getInstance().getCookie("https://www.tiktok.com")
+                                        } catch (_: Exception) {
+                                            null
+                                        }
+                                        if (SessionRepository.hasTikTokSessionCookie(cookie)) {
+                                            view.evaluateJavascript(AccountIdentityParser.EXTRACT_IDENTITY_JS) { raw ->
+                                                val identity = AccountIdentityParser.parseFromEvaluateResult(raw)
+                                                viewModel.onPageFinishedCheckSession(
+                                                    verificationMode = false,
+                                                    identity = identity,
+                                                )
+                                            }
+                                            return
+                                        }
+                                    }
                                     viewModel.onPageFinishedCheckSession(verificationMode = verificationMode)
                                 }
 
@@ -371,7 +390,17 @@ fun LoginWebViewScreen(
             ) {
                 StreakPrimaryButton(
                     label = stringResource(R.string.login_done_verification),
-                    onClick = { viewModel.confirmVerificationDone() },
+                    onClick = {
+                        val wv = webViewRef
+                        if (wv != null) {
+                            wv.evaluateJavascript(AccountIdentityParser.EXTRACT_IDENTITY_JS) { raw ->
+                                val identity = AccountIdentityParser.parseFromEvaluateResult(raw)
+                                viewModel.confirmVerificationDone(identity = identity)
+                            }
+                        } else {
+                            viewModel.confirmVerificationDone()
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
