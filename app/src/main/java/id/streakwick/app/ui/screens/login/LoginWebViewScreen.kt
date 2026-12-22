@@ -2,13 +2,20 @@ package id.streakwick.app.ui.screens.login
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Build
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -176,7 +184,8 @@ fun LoginWebViewScreen(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .imePadding(),
         ) {
             if (!uiState.ready) {
                 Box(
@@ -195,6 +204,16 @@ fun LoginWebViewScreen(
                     factory = { context ->
                         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
                         WebView(context).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            )
+                            // Software layer avoids black WebView surface caused by Mali EGLImage BAD ALLOC on MIUI.
+                            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                            setBackgroundColor(Color.WHITE)
+                            isFocusable = true
+                            isFocusableInTouchMode = true
+
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.userAgentString = uiState.lockedUserAgent
@@ -205,6 +224,9 @@ fun LoginWebViewScreen(
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                settings.isAlgorithmicDarkeningAllowed = false
+                            }
 
                             val cookieManager = CookieManager.getInstance()
                             cookieManager.setAcceptCookie(true)
@@ -223,7 +245,11 @@ fun LoginWebViewScreen(
                                     request: WebResourceRequest?,
                                 ): Boolean {
                                     val url = request?.url?.toString()
-                                    return when (val decision = LoginUrlPolicy.evaluateNavigation(url)) {
+                                    val decision = LoginUrlPolicy.evaluateNavigation(url)
+                                    if (BuildConfig.DEBUG && decision is LoginNavigationDecision.Block) {
+                                        Log.d("StreakWickLogin", "Blocked nav host=${request?.url?.scheme}://${request?.url?.host}")
+                                    }
+                                    return when (decision) {
                                         LoginNavigationDecision.AllowInWebView -> false
                                         is LoginNavigationDecision.LoadExtractedUrl -> {
                                             view?.loadUrl(decision.url)
@@ -238,13 +264,29 @@ fun LoginWebViewScreen(
                                     url: String?,
                                     favicon: Bitmap?,
                                 ) {
+                                    if (BuildConfig.DEBUG) {
+                                        Log.d("StreakWickLogin", "onPageStarted: ${url?.substringBefore('?')}")
+                                    }
                                     isLoading = true
                                     hasLoadError = false
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
+                                    if (BuildConfig.DEBUG) {
+                                        Log.d("StreakWickLogin", "onPageFinished: ${url?.substringBefore('?')}")
+                                    }
                                     isLoading = false
                                     viewModel.onPageFinishedCheckSession(verificationMode = verificationMode)
+                                }
+
+                                override fun onReceivedHttpError(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                    errorResponse: WebResourceResponse?,
+                                ) {
+                                    if (BuildConfig.DEBUG && request?.isForMainFrame == true) {
+                                        Log.w("StreakWickLogin", "HTTP error ${errorResponse?.statusCode}")
+                                    }
                                 }
 
                                 override fun onReceivedError(
@@ -253,9 +295,29 @@ fun LoginWebViewScreen(
                                     error: WebResourceError?,
                                 ) {
                                     if (request?.isForMainFrame == true) {
+                                        if (BuildConfig.DEBUG) {
+                                            Log.w("StreakWickLogin", "Load error ${error?.errorCode}: ${error?.description}")
+                                        }
                                         isLoading = false
                                         hasLoadError = true
                                     }
+                                }
+
+                                override fun onRenderProcessGone(
+                                    view: WebView?,
+                                    detail: RenderProcessGoneDetail?,
+                                ): Boolean {
+                                    if (BuildConfig.DEBUG) {
+                                        val didCrash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            detail?.didCrash()
+                                        } else {
+                                            null
+                                        }
+                                        Log.e("StreakWickLogin", "WebView render process gone (crash=$didCrash)")
+                                    }
+                                    isLoading = false
+                                    hasLoadError = true
+                                    return true
                                 }
                             }
 
