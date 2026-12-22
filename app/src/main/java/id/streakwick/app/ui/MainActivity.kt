@@ -1,74 +1,59 @@
 package id.streakwick.app.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import id.streakwick.app.R
+import androidx.compose.runtime.mutableStateOf
+import id.streakwick.app.StreakWickApp
+import id.streakwick.app.data.domain.TriggerSource
+import id.streakwick.app.scheduler.StreakIntentContract
+import id.streakwick.app.ui.navigation.PendingDeepLink
+import id.streakwick.app.ui.navigation.StreakNavHost
 import id.streakwick.app.ui.theme.StreakWickTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val pendingDeepLinkState = mutableStateOf<PendingDeepLink?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingDeepLinkState.value = parseDeepLink(intent)
+
+        val container = (application as StreakWickApp).container
         setContent {
             StreakWickTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    SetupPlaceholderScreen()
-                }
+                StreakNavHost(
+                    container = container,
+                    pendingDeepLink = pendingDeepLinkState.value,
+                    onDeepLinkConsumed = { pendingDeepLinkState.value = null },
+                )
             }
         }
     }
-}
 
-@Composable
-private fun SetupPlaceholderScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Image(
-            painter = painterResource(R.drawable.logo_streakwick),
-            contentDescription = stringResource(R.string.app_name),
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxWidth(0.7f)
-                .height(64.dp),
-        )
-        Text(
-            text = stringResource(R.string.home_setup_headline),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.tertiary,
-        )
-        Text(
-            text = stringResource(R.string.home_setup_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingDeepLinkState.value = parseDeepLink(intent)
+    }
+
+    private fun parseDeepLink(intent: Intent?): PendingDeepLink? {
+        if (intent == null) return null
+        return when (intent.action) {
+            StreakIntentContract.ACTION_OPEN_LOGIN -> PendingDeepLink.OpenLogin
+            StreakIntentContract.ACTION_OPEN_HISTORY -> {
+                val runId = intent.getLongExtra(StreakIntentContract.EXTRA_RUN_LOG_ID, -1L)
+                if (runId > 0L) PendingDeepLink.OpenHistory(runId) else null
+            }
+            StreakIntentContract.ACTION_OPEN_RUN_NOW -> {
+                val sourceWire = intent.getStringExtra(StreakIntentContract.EXTRA_TRIGGER_SOURCE)
+                    ?: TriggerSource.FALLBACK_WORKER.name
+                PendingDeepLink.TriggerRunNow(TriggerSource.fromWire(sourceWire))
+            }
+            else -> null
+        }
     }
 }
