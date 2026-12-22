@@ -328,6 +328,10 @@ class StreakForegroundService : Service() {
 
             val result = attemptOutcome.result
             val itemTimestamp = System.currentTimeMillis()
+            logBuffer.append(
+                if (result.success) "INFO" else "WARN",
+                "Hasil $targetLabel: ${if (result.success) "SUCCESS" else result.errorCode} (${result.detail})",
+            )
 
             if (result.errorCode == ERROR_LOGIN_REQUIRED) {
                 container.sessionRepository.markSessionIssue(SessionIssueState.LOGGED_OUT)
@@ -388,6 +392,11 @@ class StreakForegroundService : Service() {
                 val delayMs = Random.nextInt(minSec, maxSec + 1) * 1_000L
                 delay(delayMs)
             }
+        }
+
+        // Brief settle grace period before tearing down WebView so the last message network request flushes.
+        if (sentCount > 0 && !container.runStateHolder.isStopRequested()) {
+            delay(POST_RUN_SETTLE_MS)
         }
 
         val finalStatus = terminalOverrideStatus ?: when {
@@ -675,6 +684,7 @@ class StreakForegroundService : Service() {
         private const val SESSION_WATCHDOG_MS = 15L * 60L * 1000L
         private const val MAX_IN_SESSION_ATTEMPTS = 3
         private const val IN_SESSION_RETRY_DELAY_MS = 3_000L
+        private const val POST_RUN_SETTLE_MS = 2_000L
 
         private const val ERROR_LOGIN_REQUIRED = "LOGIN_REQUIRED"
         private const val ERROR_CAPTCHA_DETECTED = "CAPTCHA_DETECTED"

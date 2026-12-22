@@ -19,6 +19,7 @@
     "div[contenteditable='true']"
   ],
   "sendButton": [
+    "[data-e2e='dm-new-send-btn']",
     "[data-e2e*='send']",
     "button[type='submit']"
   ],

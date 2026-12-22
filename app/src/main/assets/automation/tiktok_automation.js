@@ -189,11 +189,45 @@
 
   function findScrollContainer(itemEl) {
     let parent = itemEl ? itemEl.parentElement : null;
-    while (parent && parent !== document.body) {
-      if (parent.scrollHeight > parent.clientHeight + 10) {
+    while (parent && parent !== document.body && parent !== document.documentElement) {
+      let overflowY = '';
+      try {
+        overflowY = (window.getComputedStyle(parent).overflowY || '').toLowerCase();
+      } catch (_) {
+        overflowY = '';
+      }
+      const isScrollableStyle = overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay';
+      if (parent.scrollHeight > parent.clientHeight + 2 && (isScrollableStyle || parent.scrollHeight > parent.clientHeight + 10)) {
         return parent;
       }
       parent = parent.parentElement;
+    }
+
+    // Fallback: look for any scrollable pane in the left conversation column.
+    const candidates = document.querySelectorAll('div, ul, section, main');
+    let best = null;
+    let bestOverflow = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (itemEl && !el.contains(itemEl)) continue;
+      const diff = el.scrollHeight - el.clientHeight;
+      if (diff <= 10) continue;
+      let overflowY = '';
+      try {
+        overflowY = (window.getComputedStyle(el).overflowY || '').toLowerCase();
+      } catch (_) {
+        overflowY = '';
+      }
+      if ((overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') && diff > bestOverflow) {
+        best = el;
+        bestOverflow = diff;
+      }
+    }
+    if (best) return best;
+
+    const se = document.scrollingElement || document.documentElement;
+    if (se && se.scrollHeight > se.clientHeight + 10) {
+      return se;
     }
     return null;
   }
@@ -231,6 +265,16 @@
     bridgeLog('INFO', 'chatItems ditemukan via: ' + initial.selector + ' (' + initial.elements.length + ' item)');
 
     const scrollContainer = findScrollContainer(initial.elements[0]);
+    if (scrollContainer) {
+      bridgeLog(
+        'INFO',
+        'scrollContainer=' + scrollContainer.tagName +
+          ' h=' + scrollContainer.clientHeight +
+          ' sh=' + scrollContainer.scrollHeight
+      );
+    } else {
+      bridgeLog('WARN', 'scrollContainer tidak ditemukan (item=' + initial.elements.length + ')');
+    }
     const checkedHandles = new Set();
     const checkedGroupKeys = new Set();
     const targetUsername = normalizeText(config.username);
@@ -307,16 +351,23 @@
         }
       }
 
+      // Also scroll the last visible item into view when scrollContainer wasn't obvious.
       if (!scrollContainer || scrollSteps >= maxScrollSteps) {
+        const scannedList = Array.from(checkedHandles).slice(0, 12).join(',');
+        bridgeLog('WARN', 'Scan selesai tanpa scroll (steps=' + scrollSteps + ' handles=[' + scannedList + '])');
         return { ok: false, errorCode: 'USER_NOT_FOUND', detail: 'Target tidak ditemukan setelah memindai daftar chat' };
       }
 
       const previousTop = scrollContainer.scrollTop;
+      const beforeCount = queryAllFirstMatch(selectors.chatItems, document).elements.length;
       scrollContainer.scrollTop = previousTop + Math.max(scrollContainer.clientHeight, 300);
       scrollSteps++;
       await sleep(randomInt(1500, 2500));
 
-      if (scrollContainer.scrollTop <= previousTop + 2) {
+      const afterItems = queryAllFirstMatch(selectors.chatItems, document).elements;
+      if (scrollContainer.scrollTop <= previousTop + 2 && afterItems.length <= beforeCount) {
+        const scannedList = Array.from(checkedHandles).slice(0, 12).join(',');
+        bridgeLog('INFO', 'Ujung daftar chat (steps=' + scrollSteps + ' handles=[' + scannedList + '])');
         return { ok: false, errorCode: 'USER_NOT_FOUND', detail: 'Ujung daftar chat tercapai tanpa menemukan target' };
       }
     }
@@ -427,7 +478,9 @@
   function triggerSend(editorEl, selectors) {
     const sendMatch = queryFirst(selectors.sendButton, document);
     if (sendMatch && sendMatch.element && !sendMatch.element.disabled) {
-      bridgeLog('INFO', 'Memicu kirim lewat tombol: ' + sendMatch.selector);
+      const e2eAttr = sendMatch.element.getAttribute ? sendMatch.element.getAttribute('data-e2e') : '';
+      const tag = sendMatch.element.tagName || '';
+      bridgeLog('INFO', 'Memicu kirim lewat tombol: ' + sendMatch.selector + ' tag=' + tag + ' data-e2e=' + e2eAttr);
       sendMatch.element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       return;
     }
@@ -477,8 +530,12 @@
     const maxWaitMs = 6000;
     let sawEditorEmpty = false;
     let sawBubblesUnreadable = false;
+    let confirmedOnceAtMs = null;
 
-    while (Date.now() - startMs <= maxWaitMs) {
+    while (
+      Date.now() - startMs <= maxWaitMs ||
+      (confirmedOnceAtMs !== null && Date.now() - confirmedOnceAtMs <= 3500)
+    ) {
       await sleep(400);
 
       const editorEmpty = (editorEl.textContent || '').trim() === '';
@@ -497,9 +554,21 @@
       const bubbleConfirmed = afterCount > beforeCount || Boolean(lastBubbleMatches);
 
       if (editorEmpty && bubbleConfirmed) {
+        if (confirmedOnceAtMs === null) {
+          confirmedOnceAtMs = Date.now();
+          bridgeLog(
+            'INFO',
+            'Konfirmasi awal: editor kosong, bubble ' + beforeCount + '->' + afterCount +
+              ' via=' + (bubbleMatch.selector || 'none') +
+              ' match=' + Boolean(lastBubbleMatches)
+          );
+          // Wait for server/WebSocket send ACK before returning so WebView is not destroyed mid-flight.
+          await sleep(2500);
+          continue;
+        }
         return {
           ok: true,
-          detail: 'Terkirim dan terverifikasi setelah ' + (Date.now() - startMs) + ' ms',
+          detail: 'Terkirim dan terverifikasi setelah ' + (Date.now() - startMs) + ' ms (bubble ' + beforeCount + '->' + afterCount + ')',
         };
       }
 
@@ -537,6 +606,9 @@
         reportResult(config, 'FAILED', openResult.errorCode, openResult.detail, 1);
         return;
       }
+
+      const headerEl = getHeaderElement(selectors);
+      bridgeLog('INFO', 'Header aktif: handle=' + (getHeaderHandle(headerEl) || '-') + ' target=' + (config.username || config.groupName));
 
       const inputMatch = queryFirst(selectors.messageInput, document);
       if (!inputMatch || !inputMatch.element) {
