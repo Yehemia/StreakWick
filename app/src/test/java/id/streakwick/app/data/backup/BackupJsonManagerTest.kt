@@ -174,12 +174,12 @@ class BackupJsonManagerTest {
     }
 
     @Test
-    fun defaultSeedAssetContains50UniqueShortIndonesianMessages() {
+    fun defaultSeedAssetContainsUniqueShortIndonesianMessages() {
         val seedFile = java.io.File("src/main/assets/seed/default_messages_id.json")
         assertTrue("Expected default seed file at ${seedFile.absolutePath}", seedFile.exists())
         val messages = SimpleJson.parseStringArray(seedFile.readText())
-        assertEquals(50, messages.size)
-        assertEquals(50, messages.map { it.trim().lowercase() }.distinct().size)
+        assertTrue("Expected non-empty default seed list", messages.isNotEmpty())
+        assertEquals(messages.size, messages.map { it.trim().lowercase() }.distinct().size)
         assertTrue(messages.all { it.isNotBlank() && it.length <= 280 })
     }
 }

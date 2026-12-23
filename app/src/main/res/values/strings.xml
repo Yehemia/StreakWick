@@ -53,7 +53,7 @@
     <!-- Message pool screen (DESIGN.md section 7.6) -->
     <string name="messages_title">Variasi Pesan</string>
     <string name="messages_active_summary">%1$d aktif dari %2$d variasi</string>
-    <string name="messages_restore_short">Reset 50</string>
+    <string name="messages_restore_short">Reset</string>
     <string name="messages_add_button">Tambah Variasi</string>
     <string name="messages_empty">Belum ada variasi pesan.</string>
     <string name="messages_source_builtin">Bawaan</string>
@@ -64,8 +64,8 @@
     <string name="messages_field_placeholder">Contoh: absen hari ini</string>
     <string name="messages_delete_dialog_title">Hapus variasi pesan?</string>
     <string name="messages_delete_dialog_body">Variasi "%1$s" akan dihapus dari daftar acak.</string>
-    <string name="messages_restore_dialog_title">Kembalikan 50 pesan bawaan?</string>
-    <string name="messages_restore_dialog_body">Daftar 50 pesan bawaan akan dipulihkan. Variasi buatanmu tidak akan dihapus.</string>
+    <string name="messages_restore_dialog_title">Kembalikan pesan bawaan?</string>
+    <string name="messages_restore_dialog_body">Daftar pesan bawaan akan dipulihkan. Variasi buatanmu tidak akan dihapus.</string>
     <string name="messages_restore_confirm">Kembalikan</string>
 
     <!-- Login snackbar feedback -->

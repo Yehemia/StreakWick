@@ -103,7 +103,7 @@ class MessagePoolViewModel(
         viewModelScope.launch {
             messagePoolRepository.restoreBuiltInDefaults()
             _uiState.value = _uiState.value.copy(
-                feedbackMessage = "50 pesan bawaan dikembalikan. Variasi buatanmu tetap aman.",
+                feedbackMessage = "Pesan bawaan dikembalikan. Variasi buatanmu tetap aman.",
             )
         }
     }
