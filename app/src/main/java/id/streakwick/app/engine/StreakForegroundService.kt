@@ -89,11 +89,24 @@ class StreakForegroundService : Service() {
             .orEmpty()
         val forceSingle = intent?.getBooleanExtra(StreakIntentContract.EXTRA_FORCE_SEND_SINGLE, false) == true
 
-        acquireWakeLock()
+        acquireWakeLock(RunTimeoutPolicy.calculateWakeLockTimeoutMs(RunTimeoutPolicy.MIN_SESSION_TIMEOUT_MS))
 
         activeRunJob = serviceScope.launch {
             try {
-                val finishedInTime = withTimeoutOrNull(SESSION_WATCHDOG_MS) {
+                val prefs = container.preferencesDataSource.getSnapshot()
+                val queueCount = if (explicitTargetIds.isNotEmpty()) {
+                    explicitTargetIds.size
+                } else {
+                    container.targetRepository.getEnabled().size
+                }
+                val sessionTimeoutMs = RunTimeoutPolicy.calculateSessionTimeoutMs(
+                    targetCount = queueCount,
+                    maxDelaySeconds = prefs.maxDelaySeconds,
+                )
+                releaseWakeLock()
+                acquireWakeLock(RunTimeoutPolicy.calculateWakeLockTimeoutMs(sessionTimeoutMs))
+
+                val finishedInTime = withTimeoutOrNull(sessionTimeoutMs) {
                     executeRun(
                         triggerSource = triggerSource,
                         explicitTargetIds = explicitTargetIds,
@@ -102,10 +115,27 @@ class StreakForegroundService : Service() {
                     true
                 }
                 if (finishedInTime == null) {
-                    abortAndCleanup(
+                    val timeoutMinutes = (sessionTimeoutMs / 60_000L).toInt()
+                    val reason = "Koneksi lambat atau halaman macet. Batas waktu sesi $timeoutMinutes menit tercapai."
+                    val aborted = abortAndCleanup(
                         status = RunStatus.TIMEOUT,
-                        reason = "Batas waktu sesi 15 menit tercapai",
+                        reason = reason,
                     )
+                    if (aborted != null) {
+                        val nextRetryMs = scheduleBadConnectionRetryOrRegular(
+                            triggerSource = triggerSource,
+                            nowEpochMs = System.currentTimeMillis(),
+                            todayEpochDay = LocalDate.now().toEpochDay(),
+                        )
+                        container.notificationHelper.postBadConnectionNotification(
+                            runLogId = aborted.id,
+                            sentCount = aborted.sentCount,
+                            totalEligible = aborted.totalEligible,
+                            nextRetryEpochMs = nextRetryMs.nextRetryEpochMs,
+                            retryAttempt = nextRetryMs.retryAttempt,
+                            maxRetries = RetryBudgetManager.MAX_OFFLINE_RETRIES_PER_DAY,
+                        )
+                    }
                 }
             } catch (_: CancellationException) {
                 abortAndCleanup(
@@ -258,6 +288,42 @@ class StreakForegroundService : Service() {
                 return
             }
 
+            is PagePrepareResult.BadConnection -> {
+                val finishedAtMs = System.currentTimeMillis()
+                val retryInfo = scheduleBadConnectionRetryOrRegular(
+                    triggerSource = triggerSource,
+                    nowEpochMs = finishedAtMs,
+                    todayEpochDay = todayEpochDay,
+                )
+                val note = if (retryInfo.nextRetryEpochMs != null) {
+                    "${prepare.reason} Dicoba lagi +1 jam (${retryInfo.retryAttempt}/${RetryBudgetManager.MAX_OFFLINE_RETRIES_PER_DAY})."
+                } else {
+                    prepare.reason
+                }
+                finalizeRunLog(
+                    runLogId = runLogId,
+                    triggerSource = triggerSource,
+                    startedAtMs = startedAtMs,
+                    status = RunStatus.OFFLINE,
+                    totalEligible = queuePlan.eligible.size,
+                    sentCount = 0,
+                    failedCount = 0,
+                    skippedAlreadySent = queuePlan.skippedAlreadySent.size,
+                    summaryNote = note,
+                    logBuffer = logBuffer,
+                    finishedAtMs = finishedAtMs,
+                )
+                container.notificationHelper.postBadConnectionNotification(
+                    runLogId = runLogId,
+                    sentCount = 0,
+                    totalEligible = queuePlan.eligible.size,
+                    nextRetryEpochMs = retryInfo.nextRetryEpochMs,
+                    retryAttempt = retryInfo.retryAttempt,
+                    maxRetries = RetryBudgetManager.MAX_OFFLINE_RETRIES_PER_DAY,
+                )
+                return
+            }
+
             is PagePrepareResult.Failed -> {
                 finalizeRunLog(
                     runLogId = runLogId,
@@ -299,6 +365,8 @@ class StreakForegroundService : Service() {
 
         var sentCount = 0
         var failedCount = 0
+        var consecutiveNetworkFailures = 0
+        var abortedDueToBadConnection = false
         val failedLabels = mutableListOf<String>()
         val autoDisabledLabels = mutableListOf<String>()
         var terminalOverrideStatus: RunStatus? = null
@@ -309,6 +377,15 @@ class StreakForegroundService : Service() {
             if (container.runStateHolder.isStopRequested()) {
                 terminalOverrideStatus = RunStatus.CANCELLED
                 terminalOverrideNote = "Pengiriman dihentikan oleh pengguna"
+                break
+            }
+
+            // Detect mid-run network loss quickly instead of waiting for per-target retries.
+            if (!container.networkChecker.isOnline()) {
+                logBuffer.append("WARN", "Koneksi terputus di tengah pengiriman, menghentikan sisa antrean")
+                abortedDueToBadConnection = true
+                terminalOverrideStatus = if (sentCount > 0) RunStatus.PARTIAL else RunStatus.OFFLINE
+                terminalOverrideNote = "Koneksi terputus di tengah pengiriman."
                 break
             }
 
@@ -375,6 +452,7 @@ class StreakForegroundService : Service() {
 
             if (result.success) {
                 sentCount++
+                consecutiveNetworkFailures = 0
                 container.targetRepository.recordSendSuccess(
                     targetId = target.id,
                     sentAtEpochMs = itemTimestamp,
@@ -383,15 +461,32 @@ class StreakForegroundService : Service() {
             } else {
                 failedCount++
                 failedLabels.add(targetLabel)
+                val isNetworkError = RunTimeoutPolicy.isNetworkErrorCode(result.errorCode)
+                if (isNetworkError) {
+                    consecutiveNetworkFailures++
+                } else {
+                    consecutiveNetworkFailures = 0
+                }
                 val autoDisabled = container.targetRepository.recordSendFailure(
                     targetId = target.id,
-                    countTowardConsecutiveFailures = result.errorCode != ERROR_CHAT_LIST_EMPTY,
+                    countTowardConsecutiveFailures = !isNetworkError,
                     isUserNotFound = result.errorCode == ERROR_USER_NOT_FOUND,
                     autoDisableAfterThreeMisses = prefs.autoDisableAfterThreeMisses,
                     errorNote = result.detail.ifBlank { result.errorCode },
                 )
                 if (autoDisabled) {
                     autoDisabledLabels.add(targetLabel)
+                }
+
+                if (RunTimeoutPolicy.shouldBailOutForBadConnection(consecutiveNetworkFailures)) {
+                    logBuffer.append(
+                        "WARN",
+                        "Dua target beruntun timeout/gagal jaringan, menghentikan sisa antrean (koneksi lambat)",
+                    )
+                    abortedDueToBadConnection = true
+                    terminalOverrideStatus = if (sentCount > 0) RunStatus.PARTIAL else RunStatus.OFFLINE
+                    terminalOverrideNote = "Koneksi lambat atau tidak stabil. Pengiriman dihentikan sementara."
+                    break
                 }
             }
 
@@ -420,6 +515,41 @@ class StreakForegroundService : Service() {
         }
 
         val finishedAtMs = System.currentTimeMillis()
+        if (abortedDueToBadConnection) {
+            val retryInfo = scheduleBadConnectionRetryOrRegular(
+                triggerSource = triggerSource,
+                nowEpochMs = finishedAtMs,
+                todayEpochDay = todayEpochDay,
+            )
+            val badConnNote = if (retryInfo.nextRetryEpochMs != null) {
+                "${terminalOverrideNote.orEmpty()} Dicoba lagi +1 jam (${retryInfo.retryAttempt}/${RetryBudgetManager.MAX_OFFLINE_RETRIES_PER_DAY}).".trim()
+            } else {
+                terminalOverrideNote
+            }
+            finalizeRunLog(
+                runLogId = runLogId,
+                triggerSource = triggerSource,
+                startedAtMs = startedAtMs,
+                status = finalStatus,
+                totalEligible = targets.size,
+                sentCount = sentCount,
+                failedCount = failedCount,
+                skippedAlreadySent = queuePlan.skippedAlreadySent.size,
+                summaryNote = badConnNote,
+                logBuffer = logBuffer,
+                finishedAtMs = finishedAtMs,
+            )
+            container.notificationHelper.postBadConnectionNotification(
+                runLogId = runLogId,
+                sentCount = sentCount,
+                totalEligible = targets.size,
+                nextRetryEpochMs = retryInfo.nextRetryEpochMs,
+                retryAttempt = retryInfo.retryAttempt,
+                maxRetries = RetryBudgetManager.MAX_OFFLINE_RETRIES_PER_DAY,
+            )
+            return
+        }
+
         finalizeRunLog(
             runLogId = runLogId,
             triggerSource = triggerSource,
@@ -611,23 +741,62 @@ class StreakForegroundService : Service() {
         activeRunLogId = null
     }
 
-    private suspend fun abortAndCleanup(status: RunStatus, reason: String) {
-        val runLogId = activeRunLogId ?: return
-        val app = applicationContext as? StreakWickApp ?: return
-        val existing = app.container.runLogRepository.getByIdWithItems(runLogId)?.runLog ?: return
-        if (existing.status != RunStatus.RUNNING.name) return
+    private data class RetryScheduleOutcome(
+        val nextRetryEpochMs: Long?,
+        val retryAttempt: Int,
+    )
+
+    private suspend fun scheduleBadConnectionRetryOrRegular(
+        triggerSource: TriggerSource,
+        nowEpochMs: Long,
+        todayEpochDay: Long,
+    ): RetryScheduleOutcome {
+        val container = (applicationContext as StreakWickApp).container
+        val prefs = container.preferencesDataSource.getSnapshot()
+        val retryDecision = RetryBudgetManager.evaluateOfflineRetry(
+            savedRetryEpochDay = prefs.retryEpochDay,
+            savedRetryCountToday = prefs.retryCountToday,
+            todayLocalEpochDay = todayEpochDay,
+        )
+        return if (prefs.isScheduleActive && retryDecision.shouldScheduleRetry) {
+            val retryAt = ScheduleCalculator.calculateOfflineRetryRun(nowEpochMs)
+            container.preferencesDataSource.updateRetryState(
+                retryEpochDay = retryDecision.retryEpochDay,
+                retryCountToday = retryDecision.nextRetryCountToday,
+            )
+            container.alarmScheduler.scheduleOfflineRetry(triggerEpochMs = retryAt, nowEpochMs = nowEpochMs)
+            RetryScheduleOutcome(
+                nextRetryEpochMs = retryAt,
+                retryAttempt = retryDecision.nextRetryCountToday,
+            )
+        } else {
+            if (shouldRescheduleRegular(triggerSource, prefs.isScheduleActive)) {
+                container.alarmScheduler.scheduleNextRegular(nowEpochMs = nowEpochMs)
+            }
+            RetryScheduleOutcome(
+                nextRetryEpochMs = null,
+                retryAttempt = retryDecision.nextRetryCountToday,
+            )
+        }
+    }
+
+    private suspend fun abortAndCleanup(status: RunStatus, reason: String): RunLogEntity? {
+        val runLogId = activeRunLogId ?: return null
+        val app = applicationContext as? StreakWickApp ?: return null
+        val existing = app.container.runLogRepository.getByIdWithItems(runLogId)?.runLog ?: return null
+        if (existing.status != RunStatus.RUNNING.name) return null
 
         val logBuffer = activeLogBuffer
         logBuffer?.append("WARN", "Run dihentikan: $status ($reason)")
-        app.container.runLogRepository.finishRunLog(
-            existing.copy(
-                finishedAtEpochMs = System.currentTimeMillis(),
-                status = status.name,
-                summaryNote = reason,
-                diagnosticLogText = logBuffer?.snapshot() ?: existing.diagnosticLogText,
-            ),
+        val updated = existing.copy(
+            finishedAtEpochMs = System.currentTimeMillis(),
+            status = status.name,
+            summaryNote = reason,
+            diagnosticLogText = logBuffer?.snapshot() ?: existing.diagnosticLogText,
         )
+        app.container.runLogRepository.finishRunLog(updated)
         activeRunLogId = null
+        return updated
     }
 
     private suspend fun cleanupResources(runStateHolder: RunStateHolder) {
@@ -658,14 +827,14 @@ class StreakForegroundService : Service() {
         stopSelf()
     }
 
-    private fun acquireWakeLock() {
+    private fun acquireWakeLock(timeoutMs: Long) {
         val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         val lock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             WAKE_LOCK_TAG,
         ).apply {
             setReferenceCounted(false)
-            acquire(WAKE_LOCK_TIMEOUT_MS)
+            acquire(timeoutMs)
         }
         wakeLock = lock
     }
@@ -689,8 +858,6 @@ class StreakForegroundService : Service() {
 
     companion object {
         private const val WAKE_LOCK_TAG = "StreakWick:DailySendWakeLock"
-        private const val WAKE_LOCK_TIMEOUT_MS = 20L * 60L * 1000L
-        private const val SESSION_WATCHDOG_MS = 15L * 60L * 1000L
         private const val MAX_IN_SESSION_ATTEMPTS = 3
         private const val IN_SESSION_RETRY_DELAY_MS = 3_000L
         private const val POST_RUN_SETTLE_MS = 2_000L

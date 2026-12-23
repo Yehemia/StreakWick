@@ -24,6 +24,7 @@ import java.util.UUID
 sealed interface PagePrepareResult {
     data object Ready : PagePrepareResult
     data object LoginRequired : PagePrepareResult
+    data class BadConnection(val reason: String) : PagePrepareResult
     data class Failed(val reason: String) : PagePrepareResult
 }
 
@@ -40,6 +41,7 @@ class OffScreenWebViewRunner(
     private var pendingTargetDeferred: CompletableDeferred<JsTargetResult>? = null
     private var pageFinishedDeferred: CompletableDeferred<String>? = null
     private var lastObservedPageState: JsPageStateEvent? = null
+    private var mainFrameNetworkError: String? = null
     private var selectorsMap: Map<String, Any?> = emptyMap()
     private var automationScript: String = ""
 
@@ -263,7 +265,12 @@ class OffScreenWebViewRunner(
             error: WebResourceError?,
         ) {
             if (request?.isForMainFrame == true) {
-                logBuffer.append("ERROR", "Gagal muat frame utama: ${error?.description}")
+                val code = error?.errorCode ?: 0
+                val desc = error?.description?.toString().orEmpty()
+                logBuffer.append("ERROR", "Gagal muat frame utama ($code): $desc")
+                if (code in NETWORK_WEB_ERROR_CODES) {
+                    mainFrameNetworkError = "Koneksi lambat atau terputus saat membuka TikTok."
+                }
             }
         }
     }
@@ -271,27 +278,38 @@ class OffScreenWebViewRunner(
     private suspend fun loadMessagesWithRetry(wv: WebView): PagePrepareResult {
         val firstDeferred = CompletableDeferred<String>()
         withContext(Dispatchers.Main.immediate) {
+            mainFrameNetworkError = null
             pageFinishedDeferred = firstDeferred
             wv.loadUrl(TIKTOK_MESSAGES_URL)
         }
 
         val firstOutcome = withTimeoutOrNull(FIRST_LOAD_RETRY_MS) { firstDeferred.await() }
         if (firstOutcome != null) {
+            mainFrameNetworkError?.let { return PagePrepareResult.BadConnection(it) }
             return evaluateLoadedUrl(firstOutcome)
+        }
+
+        mainFrameNetworkError?.let { netErr ->
+            logBuffer.append("WARN", "Error jaringan saat muat awal, berhenti cepat: $netErr")
+            return PagePrepareResult.BadConnection(netErr)
         }
 
         // Auto-reload once at 10s if not yet on /messages (TDD 3.3.3).
         logBuffer.append("WARN", "Belum mencapai /messages dalam 10 detik, memuat ulang 1x")
         val retryDeferred = CompletableDeferred<String>()
         withContext(Dispatchers.Main.immediate) {
+            mainFrameNetworkError = null
             pageFinishedDeferred = retryDeferred
             wv.loadUrl(TIKTOK_MESSAGES_URL)
         }
 
         val remainingMs = (PAGE_LOAD_TOTAL_TIMEOUT_MS - FIRST_LOAD_RETRY_MS).coerceAtLeast(5_000L)
         val secondOutcome = withTimeoutOrNull(remainingMs) { retryDeferred.await() }
-            ?: return PagePrepareResult.Failed("Halaman pesan TikTok tidak selesai dimuat dalam 25 detik")
+            ?: return PagePrepareResult.BadConnection(
+                "Koneksi lambat. Halaman pesan TikTok tidak selesai dimuat dalam 25 detik.",
+            )
 
+        mainFrameNetworkError?.let { return PagePrepareResult.BadConnection(it) }
         return evaluateLoadedUrl(secondOutcome)
     }
 
@@ -331,5 +349,13 @@ class OffScreenWebViewRunner(
         private const val PAGE_LOAD_TOTAL_TIMEOUT_MS = 25_000L
         private const val POST_LOAD_STABILIZE_MS = 3_000L
         private const val PER_TARGET_TIMEOUT_MS = 60_000L
+
+        private val NETWORK_WEB_ERROR_CODES = setOf(
+            WebViewClient.ERROR_HOST_LOOKUP,
+            WebViewClient.ERROR_CONNECT,
+            WebViewClient.ERROR_TIMEOUT,
+            WebViewClient.ERROR_IO,
+            WebViewClient.ERROR_FAILED_SSL_HANDSHAKE,
+        )
     }
 }

@@ -16,6 +16,8 @@
     <string name="notif_running_progress">Mengirim streak · %1$d dari %2$d · %3$s</string>
     <string name="notif_offline_retry_scheduled">Tidak ada internet. Dicoba lagi pukul %1$s (%2$d dari %3$d).</string>
     <string name="notif_offline_retry_exhausted">Tidak ada internet. Pengiriman kembali ke jadwal reguler berikutnya.</string>
+    <string name="notif_bad_connection_retry">Koneksi lambat (%1$d dari %2$d terkirim). Dicoba lagi pukul %3$s (%4$d dari %5$d).</string>
+    <string name="notif_bad_connection_stopped">Koneksi sedang lambat atau terputus. Pengiriman dihentikan sementara (%1$d dari %2$d terkirim).</string>
     <string name="notif_session_expired">Sesi TikTok keluar. Ketuk untuk masuk lagi.</string>
     <string name="notif_captcha_required">TikTok minta verifikasi. Ketuk untuk membuka.</string>
     <string name="action_stop_short">Hentikan</string>

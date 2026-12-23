@@ -152,6 +152,58 @@ class NotificationHelper(context: Context) {
         safeNotify(NotificationChannels.NOTIF_ID_ACTION_REQUIRED, notification)
     }
 
+    fun postBadConnectionNotification(
+        runLogId: Long,
+        sentCount: Int,
+        totalEligible: Int,
+        nextRetryEpochMs: Long?,
+        retryAttempt: Int,
+        maxRetries: Int,
+    ) {
+        NotificationChannels.ensureCreated(appContext)
+        if (!NotificationChannels.canPostNotifications(appContext)) return
+
+        val text = if (nextRetryEpochMs != null) {
+            appContext.getString(
+                R.string.notif_bad_connection_retry,
+                sentCount,
+                totalEligible,
+                NotificationSummaryFormatter.formatClock24Dot(nextRetryEpochMs),
+                retryAttempt,
+                maxRetries,
+            )
+        } else {
+            appContext.getString(
+                R.string.notif_bad_connection_stopped,
+                sentCount,
+                totalEligible,
+            )
+        }
+
+        val openHistoryIntent = PendingIntent.getActivity(
+            appContext,
+            REQUEST_OPEN_HISTORY,
+            StreakIntentContract.createMainActivityIntent(
+                context = appContext,
+                action = StreakIntentContract.ACTION_OPEN_HISTORY,
+                runLogId = runLogId,
+            ),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(appContext, NotificationChannels.CHANNEL_ACTION_REQUIRED)
+            .setSmallIcon(R.drawable.ic_notification_streakwick)
+            .setContentTitle(appContext.getString(R.string.app_name))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openHistoryIntent)
+            .build()
+
+        safeNotify(NotificationChannels.NOTIF_ID_ACTION_REQUIRED, notification)
+    }
+
     fun postAuthRequiredNotification() {
         postLoginActionNotification(appContext.getString(R.string.notif_session_expired))
     }
