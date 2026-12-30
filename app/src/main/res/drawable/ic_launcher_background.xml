@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Full-bleed dark wine gradient matching branding/icon-background-dark.svg -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="108"
+                android:endY="108"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF64122D" android:offset="0.0" />
+                <item android:color="#FF38091A" android:offset="0.36" />
+                <item android:color="#FF22040D" android:offset="0.72" />
+                <item android:color="#FF41091C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft elliptical top glow matching Figma radial gradient -->
+    <group
+        android:scaleY="0.754"
+        android:translateX="54"
+        android:translateY="41.2">
+        <path android:pathData="M-54,-55h108v144h-108z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="0"
+                    android:centerY="0"
+                    android:gradientRadius="52.3"
+                    android:type="radial">
+                    <item android:color="#8FDD5377" android:offset="0.0" />
+                    <item android:color="#00DD5377" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+</vector>
