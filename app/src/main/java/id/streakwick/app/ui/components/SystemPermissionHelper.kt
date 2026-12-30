@@ -100,6 +100,7 @@ object SystemPermissionHelper {
                         "Buka Pengaturan HP > Aplikasi > Kelola aplikasi > StreakWick.",
                         "Aktifkan Mulai otomatis (Autostart).",
                         "Masuk ke Penghemat baterai, lalu pilih Tidak ada pembatasan.",
+                        "Di layar Recent Apps, tekan lama kartu StreakWick lalu ketuk ikon gembok agar tidak ikut dimatikan saat menekan Bersihkan.",
                     ),
                 )
 

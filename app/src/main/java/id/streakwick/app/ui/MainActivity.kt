@@ -6,12 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.lifecycleScope
 import id.streakwick.app.StreakWickApp
 import id.streakwick.app.data.domain.TriggerSource
 import id.streakwick.app.scheduler.StreakIntentContract
 import id.streakwick.app.ui.navigation.PendingDeepLink
 import id.streakwick.app.ui.navigation.StreakNavHost
 import id.streakwick.app.ui.theme.StreakWickTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -23,6 +26,10 @@ class MainActivity : ComponentActivity() {
         pendingDeepLinkState.value = parseDeepLink(intent)
 
         val container = (application as StreakWickApp).container
+        // Re-register active schedule on app launch in case an OEM cleaner dropped the alarm.
+        lifecycleScope.launch(Dispatchers.IO) {
+            container.alarmScheduler.resyncActiveSchedule()
+        }
         setContent {
             StreakWickTheme {
                 StreakNavHost(
