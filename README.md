@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Yehemia/StreakTiktok/releases/latest"><strong>Unduh APK Terbaru (GitHub Releases)</strong></a>
+  <a href="https://github.com/Yehemia/StreakWick/releases/latest"><strong>Unduh APK Terbaru (GitHub Releases)</strong></a>
 </p>
 
 ---
@@ -49,7 +49,7 @@ StreakWick sengaja tidak melakukan:
 
 ## Cara Install & Mulai Pakai
 
-1. Unduh file `.apk` terbaru dari halaman [Releases](https://github.com/Yehemia/StreakTiktok/releases/latest) dan install di ponsel Android.
+1. Unduh file `.apk` terbaru dari halaman [Releases](https://github.com/Yehemia/StreakWick/releases/latest) dan install di ponsel Android.
 2. Buka **StreakWick**, lalu masuk ke tab **Pengaturan** > **Buka WebView TikTok** untuk login ke akun TikTok milikmu (cukup sekali selama sesi masih aktif).
 3. Di tab **Teman**, tekan **Tambah Target** untuk memasukkan username teman (tanpa perlu mengetik `@`) atau nama grup sesuai judul di TikTok Web.
 4. Di tab **Pengaturan**, pastikan izin sistem aktif:
