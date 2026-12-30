@@ -29,3 +29,6 @@ debug-logs/
 .DS_Store
 Thumbs.db
 .agents
+
+# Promo Reels video (Remotion, lokal saja)
+promo-video/
