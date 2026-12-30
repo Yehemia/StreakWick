@@ -9,6 +9,7 @@
   ],
   "chatHeader": [
     "[data-e2e='chat-header']",
+    "[data-e2e='dm-new-chatbox'] > div:first-child",
     "[class*='DivChatHeader']",
     "[class*='ChatHeader']"
   ],
@@ -20,8 +21,8 @@
   ],
   "sendButton": [
     "[data-e2e='dm-new-send-btn']",
-    "[data-e2e*='send']",
-    "button[type='submit']"
+    "[data-e2e='dm-new-chat-bottom'] [data-e2e*='send']",
+    "[data-e2e*='dm-new-send']"
   ],
   "messageBubbles": [
     "[data-e2e*='chat-item']",

@@ -35,7 +35,14 @@
     }
   }
 
+  function isCancelled(config) {
+    return !config || !config.runToken || state.activeRunToken !== config.runToken;
+  }
+
   function reportResult(config, status, errorCode, detail, attempt) {
+    if (isCancelled(config)) {
+      return;
+    }
     try {
       if (window.StreakBridge && typeof window.StreakBridge.onTargetResult === 'function') {
         window.StreakBridge.onTargetResult(
@@ -170,21 +177,73 @@
       const handle = extractHandleFromHref(link.getAttribute('href'));
       if (handle) return handle;
     }
+    const uidEl = headerEl.querySelector("[data-e2e='chat-uniqueid']");
+    if (uidEl) {
+      const raw = normalizeText(uidEl.textContent).replace(/^@+/, '');
+      if (raw.length > 0) return raw;
+    }
     return null;
+  }
+
+  function getHeaderNickname(headerEl) {
+    if (!headerEl) return '';
+    const nickEl = headerEl.querySelector("[data-e2e='dm-new-chat-nickname']");
+    return nickEl ? normalizeText(nickEl.textContent) : normalizeText(headerEl.textContent);
+  }
+
+  function isHeaderPlaceholder(headerEl) {
+    if (!headerEl) return true;
+    const uidEl = headerEl.querySelector("[data-e2e='chat-uniqueid']");
+    if (uidEl) {
+      const rawUid = String(uidEl.textContent || '').trim();
+      if (rawUid === '@') return true;
+    }
+    const text = normalizeText(headerEl.textContent);
+    return text === '' || text === '@';
+  }
+
+  function getHeaderFingerprint(headerEl) {
+    if (!headerEl) return '';
+    const handle = getHeaderHandle(headerEl) || '';
+    const nick = getHeaderNickname(headerEl) || '';
+    return handle + '|' + nick;
   }
 
   function isTargetOpenInHeader(config, selectors) {
     const headerEl = getHeaderElement(selectors);
-    if (!headerEl) return false;
+    if (!headerEl || isHeaderPlaceholder(headerEl)) return false;
     if (config.type === 'DM') {
       const handle = getHeaderHandle(headerEl);
       return Boolean(handle && handle === normalizeText(config.username));
     }
-    // GROUP: header must not contain a DM profile link and normalized text must include groupName.
+    // GROUP: header must not contain a DM profile link/uniqueid and normalized text must include groupName.
     if (getHeaderHandle(headerEl)) return false;
-    const headerText = normalizeText(headerEl.textContent);
+    const headerText = getHeaderNickname(headerEl);
     const targetGroup = normalizeText(config.groupName);
     return Boolean(targetGroup && headerText.indexOf(targetGroup) !== -1);
+  }
+
+  async function waitForHeaderUpdate(config, selectors, prevFingerprint) {
+    const startMs = Date.now();
+    const maxWaitMs = 2200;
+    const minSettleMs = 600;
+    await sleep(350);
+    while (Date.now() - startMs < maxWaitMs) {
+      if (isCancelled(config)) return false;
+      const headerEl = getHeaderElement(selectors);
+      const placeholder = isHeaderPlaceholder(headerEl);
+      const currentFp = getHeaderFingerprint(headerEl);
+      if (!placeholder) {
+        if (isTargetOpenInHeader(config, selectors)) {
+          return true;
+        }
+        if (currentFp && currentFp !== prevFingerprint && Date.now() - startMs >= minSettleMs) {
+          return true;
+        }
+      }
+      await sleep(150);
+    }
+    return true;
   }
 
   function findScrollContainer(itemEl) {
@@ -252,12 +311,18 @@
   }
 
   async function openTargetChat(config, selectors) {
+    if (isCancelled(config)) {
+      return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+    }
     if (isTargetOpenInHeader(config, selectors)) {
       bridgeLog('INFO', 'Chat target sudah terbuka di header');
       return { ok: true };
     }
 
     const initial = await waitForChatItems(selectors);
+    if (isCancelled(config)) {
+      return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+    }
     if (initial.elements.length === 0) {
       reportPageState(config.runToken, 'NO_CHAT_LIST', 'Daftar percakapan tidak ditemukan setelah 10 detik');
       return { ok: false, errorCode: 'CHAT_LIST_EMPTY', detail: 'Daftar percakapan tidak muncul dalam 10 detik' };
@@ -270,18 +335,32 @@
         'INFO',
         'scrollContainer=' + scrollContainer.tagName +
           ' h=' + scrollContainer.clientHeight +
-          ' sh=' + scrollContainer.scrollHeight
+          ' sh=' + scrollContainer.scrollHeight +
+          ' top=' + scrollContainer.scrollTop
       );
+      if (scrollContainer.scrollTop > 2) {
+        scrollContainer.scrollTop = 0;
+        await sleep(350);
+        if (isCancelled(config)) {
+          return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+        }
+      }
     } else {
       bridgeLog('WARN', 'scrollContainer tidak ditemukan (item=' + initial.elements.length + ')');
     }
+
     const checkedHandles = new Set();
     const checkedGroupKeys = new Set();
+    const checkedConvIds = new Set();
     const targetUsername = normalizeText(config.username);
     let scrollSteps = 0;
     const maxScrollSteps = 50;
+    let loggedMissingHeader = false;
 
     while (true) {
+      if (isCancelled(config)) {
+        return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+      }
       const health = checkPageHealth(selectors, config.runToken);
       if (health !== 'READY') {
         return { ok: false, errorCode: health, detail: 'Pemeriksaan halaman menghentikan pencarian' };
@@ -290,14 +369,23 @@
       const currentMatch = queryAllFirstMatch(selectors.chatItems, document);
       const items = currentMatch.elements;
 
-      // Fast pass for DM: match pre-click profile link if present.
+      // Fast pass for DM: match pre-click profile link or exact nickname handle if present.
       if (config.type === 'DM') {
         for (let i = 0; i < items.length; i++) {
+          if (isCancelled(config)) {
+            return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+          }
           const link = items[i].querySelector("a[href*='/@']");
           const preHandle = link ? extractHandleFromHref(link.getAttribute('href')) : null;
-          if (preHandle && preHandle === targetUsername) {
+          const nickEl = items[i].querySelector("[data-e2e='dm-new-conversation-nickname']");
+          const preNick = nickEl ? normalizeText(nickEl.textContent).replace(/^@+/, '') : '';
+          if ((preHandle && preHandle === targetUsername) || (preNick && preNick === targetUsername)) {
+            const prevFp = getHeaderFingerprint(getHeaderElement(selectors));
             clickElement(items[i]);
-            await sleep(randomInt(1200, 1800));
+            await waitForHeaderUpdate(config, selectors, prevFp);
+            if (isCancelled(config)) {
+              return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+            }
             const postHealth = checkPageHealth(selectors, config.runToken);
             if (postHealth !== 'READY') {
               return { ok: false, errorCode: postHealth, detail: 'Verifikasi muncul setelah membuka chat' };
@@ -311,17 +399,27 @@
 
       // Click-to-inspect pass for items without pre-click match or for GROUP targets.
       for (let i = 0; i < items.length; i++) {
+        if (isCancelled(config)) {
+          return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+        }
         const item = items[i];
+        const convId = item.getAttribute ? (item.getAttribute('data-conv-id') || '') : '';
+        if (convId && checkedConvIds.has(convId)) {
+          continue;
+        }
+
         const link = item.querySelector("a[href*='/@']");
         const preHandle = link ? extractHandleFromHref(link.getAttribute('href')) : null;
 
         if (config.type === 'GROUP' && preHandle) {
           // Item has a /@ profile link, so it is a DM rather than a group.
+          if (convId) checkedConvIds.add(convId);
           continue;
         }
         if (config.type === 'DM' && preHandle) {
           // Non-matching DM handle already checked above.
           checkedHandles.add(preHandle);
+          if (convId) checkedConvIds.add(convId);
           continue;
         }
 
@@ -330,12 +428,20 @@
           continue;
         }
 
+        const prevFp = getHeaderFingerprint(getHeaderElement(selectors));
         clickElement(item);
-        await sleep(randomInt(1200, 1800));
+        await waitForHeaderUpdate(config, selectors, prevFp);
+        if (isCancelled(config)) {
+          return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+        }
 
         const postHealth = checkPageHealth(selectors, config.runToken);
         if (postHealth !== 'READY') {
           return { ok: false, errorCode: postHealth, detail: 'Verifikasi muncul setelah klik item chat' };
+        }
+
+        if (convId) {
+          checkedConvIds.add(convId);
         }
 
         if (isTargetOpenInHeader(config, selectors)) {
@@ -343,6 +449,10 @@
         }
 
         const headerEl = getHeaderElement(selectors);
+        if (!headerEl && !loggedMissingHeader) {
+          loggedMissingHeader = true;
+          bridgeLog('WARN', 'chatHeader tidak ditemukan setelah klik item');
+        }
         const headerHandle = getHeaderHandle(headerEl);
         if (headerHandle) {
           checkedHandles.add(headerHandle);
@@ -351,7 +461,6 @@
         }
       }
 
-      // Also scroll the last visible item into view when scrollContainer wasn't obvious.
       if (!scrollContainer || scrollSteps >= maxScrollSteps) {
         const scannedList = Array.from(checkedHandles).slice(0, 12).join(',');
         bridgeLog('WARN', 'Scan selesai tanpa scroll (steps=' + scrollSteps + ' handles=[' + scannedList + '])');
@@ -359,13 +468,21 @@
       }
 
       const previousTop = scrollContainer.scrollTop;
+      const beforeConvCount = checkedConvIds.size;
       const beforeCount = queryAllFirstMatch(selectors.chatItems, document).elements.length;
       scrollContainer.scrollTop = previousTop + Math.max(scrollContainer.clientHeight, 300);
       scrollSteps++;
-      await sleep(randomInt(1500, 2500));
+      await sleep(randomInt(900, 1400));
+      if (isCancelled(config)) {
+        return { ok: false, errorCode: 'CANCELLED', detail: 'Dibatalkan' };
+      }
 
       const afterItems = queryAllFirstMatch(selectors.chatItems, document).elements;
-      if (scrollContainer.scrollTop <= previousTop + 2 && afterItems.length <= beforeCount) {
+      if (
+        scrollContainer.scrollTop <= previousTop + 2 &&
+        afterItems.length <= beforeCount &&
+        checkedConvIds.size <= beforeConvCount
+      ) {
         const scannedList = Array.from(checkedHandles).slice(0, 12).join(',');
         bridgeLog('INFO', 'Ujung daftar chat (steps=' + scrollSteps + ' handles=[' + scannedList + '])');
         return { ok: false, errorCode: 'USER_NOT_FOUND', detail: 'Ujung daftar chat tercapai tanpa menemukan target' };
@@ -476,7 +593,8 @@
   }
 
   function triggerSend(editorEl, selectors) {
-    const sendMatch = queryFirst(selectors.sendButton, document);
+    const chatBottom = document.querySelector("[data-e2e='dm-new-chat-bottom']") || document;
+    const sendMatch = queryFirst(selectors.sendButton, chatBottom) || queryFirst(selectors.sendButton, document);
     if (sendMatch && sendMatch.element && !sendMatch.element.disabled) {
       const e2eAttr = sendMatch.element.getAttribute ? sendMatch.element.getAttribute('data-e2e') : '';
       const tag = sendMatch.element.tagName || '';
@@ -591,6 +709,10 @@
     return { ok: false, detail: 'Verifikasi kirim tidak terpenuhi dalam 6 detik' };
   }
 
+  window.__streakWickCancel = function () {
+    state.activeRunToken = null;
+  };
+
   window.__streakWickRun = async function (config) {
     state.activeRunToken = config && config.runToken ? config.runToken : null;
     try {
@@ -602,6 +724,9 @@
       }
 
       const openResult = await openTargetChat(config, selectors);
+      if (isCancelled(config) || openResult.errorCode === 'CANCELLED') {
+        return;
+      }
       if (!openResult.ok) {
         reportResult(config, 'FAILED', openResult.errorCode, openResult.detail, 1);
         return;
@@ -618,6 +743,9 @@
       bridgeLog('INFO', 'Editor pesan ditemukan via: ' + inputMatch.selector);
 
       const typed = await typeMessageIntoDraftJs(inputMatch.element, config.message);
+      if (isCancelled(config)) {
+        return;
+      }
       if (!typed) {
         reportResult(config, 'FAILED', 'TYPE_FAILED', 'Semua strategi pengetikan Draft.js gagal', 1);
         return;
@@ -627,12 +755,18 @@
       triggerSend(inputMatch.element, selectors);
 
       const verification = await verifySend(inputMatch.element, config.message, beforeBubbles, selectors);
+      if (isCancelled(config)) {
+        return;
+      }
       if (verification.ok) {
         reportResult(config, 'SUCCESS', null, verification.detail, 1);
       } else {
         reportResult(config, 'FAILED', 'SEND_UNVERIFIED', verification.detail, 1);
       }
     } catch (err) {
+      if (isCancelled(config)) {
+        return;
+      }
       const msg = err && err.message ? err.message : String(err);
       bridgeLog('ERROR', 'SCRIPT_ERROR: ' + msg);
       reportResult(config, 'FAILED', 'SCRIPT_ERROR', msg, 1);

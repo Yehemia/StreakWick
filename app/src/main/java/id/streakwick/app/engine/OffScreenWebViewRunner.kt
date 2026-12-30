@@ -156,6 +156,9 @@ class OffScreenWebViewRunner(
         }
 
         withContext(Dispatchers.Main.immediate) {
+            if (result == null) {
+                wv.evaluateJavascript("window.__streakWickCancel && window.__streakWickCancel();", null)
+            }
             if (pendingTargetDeferred === deferred) {
                 pendingTargetDeferred = null
                 jsBridge.expectedRunToken = null
@@ -189,6 +192,7 @@ class OffScreenWebViewRunner(
         val wv = webView ?: return
         webView = null
         try {
+            wv.evaluateJavascript("window.__streakWickCancel && window.__streakWickCancel();", null)
             wv.removeJavascriptInterface(JS_BRIDGE_NAME)
             wv.stopLoading()
             wv.webViewClient = WebViewClient()
